@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ешьте только резисторы!</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #f2fbff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+        }
+        #scorePanel {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            background: rgba(255, 255, 255, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+		#infoPanel {
+            position: absolute;
+            top: 15px;
+			left: 50%;
+			transform: translate(-50%, 0%);
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            background: rgba(255, 199, 155, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+        #leaderboard {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            pointer-events: none;
+            min-width: 200px;
+        }
+        #leaderboard h3 {
+            margin: 0 0 10px 0;
+            text-align: center;
+            font-size: 18px;
+            border-bottom: 1px solid rgba(255,255,255,0.3);
+            padding-bottom: 5px;
+        }
+        #leaderboardList {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 14px;
+        }
+        #leaderboardList li {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+        .player-entry {
+            color: #00d2d3;
+            font-weight: bold;
+        }
+        
+        #gameOver {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 30px 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        #gameOver h1 {
+            margin-top: 0;
+            color: #ff4757;
+        }
+		
+		#gameOverFatal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 30px 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        #gameOverFatal h1 {
+            margin-top: 0;
+            color: #ff4757;
+        }
+		
+        button {
+            margin-top: 15px;
+            padding: 12px 24px;
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            background-color: #2ed573;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #26af61;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="scorePanel">
+		<p>Масса: <span id="score">20</span></p>
+		<p>Вы поглотили <span id="nResistors">0</span> <span id="resistorWord">резисторов</span></p>
+	</div>
+	
+	<div id="infoPanel">
+		<p>Микросхемы опасны независимо от размера!</p>
+		<p>Нападайте только на резисторы!</p>
+	</div>
+    
+    <div id="leaderboard">
+        <h3>Топ-10</h3>
+        <ul id="leaderboardList"></ul>
+    </div>
+    
+    <div id="gameOver">
+        <h1>Вы были съедены!</h1>
+        <p>Финальная масса: <span id="finalScore">0</span></p>
+        <button onclick="restartGame()">Играть снова</button>
+    </div>
+	
+	<div id="gameOverFatal">
+        <h1>Вы были съедены!</h1>
+        <p>Финальная масса: <span id="finalScoreFatal"></span></p>
+		<p><span id="fatalName">""</span> - это не резистор!</p>
+        <button onclick="restartGame()">Играть снова</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const WORLD_WIDTH = 3000;
+        const WORLD_HEIGHT = 3000;
+        const FOOD_COUNT = 600;
+        const ENEMY_COUNT = 40;
+
+        let camera = { x: 0, y: 0 };
+        let mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+        let isGameOver = false;
+		let nResistors = 0;
+
+        // === НОВОЕ: Список "смертельных" ботов ===
+        const deadlyBotNames = ["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9"];
+
+        const resistorNames = [
+            // Yageo
+            "RC0402FR-0710KL",
+            "RC0603FR-07100KL",
+            "RC0805FR-071KL",
+            "RC1206FR-0710KL",
+            "RT0603BRD0710KL",
+            "AC0603FR-0710KL",
+            "RC0402JR-07100KL",
+            "RC0603JR-071KL",
+            
+            // Bourns
+            "CR0402-FX-1003GLF",
+            "CR0603-FX-1003ELF",
+            "CR0805-FX-1003ELF",
+            "CR1206-FX-1003ELF",
+            "PMR0603-FX-1003ELF",
+            "CHP0603-FX-1003GLF",
+            "CR0402-JW-103GLF",
+            "CR0805-JW-103ELF",
+            
+            // Vishay
+            "CRCW040210K0FKEA",
+            "CRCW060310K0FKEA",
+            "CRCW080510K0FKEA",
+            "CRCW120610K0FKEA",
+            "MRS25000C1003FCT00",
+            "MRS16000C1003FCT00",
+            "TNPW060310K0BEEA",
+            "TNPW080510K0BEEA",
+            
+            // TDK
+            "RG1005P-103-D-T10",
+            "RG1608P-103-D-T10",
+            "RG2012P-103-D-T10",
+            "RG3216P-103-D-T10",
+            "RL1005-103-D-T10",
+            "RL1608-103-D-T10",
+            "RL2012-103-D-T10",
+            "RL3216-103-D-T10",
+            
+            // === НОВОЕ: Смертельные боты ===
+            "M0", "M1", "M2", "M3", "M4",
+            "M5", "M6", "M7", "M8", "M9"
+        ];
+
+        let player = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2, radius: 20, color: '#00a8ff' };
+        let foods = [];
+        let enemies = [];
+
+        function randomColor() {
+            return `hsl(${Math.random() * 360}, 75%, 55%)`;
+        }
+
+        function randomRange(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        function getDistance(x1, y1, x2, y2) {
+            return Math.hypot(x1 - x2, y1 - y2);
+        }
+
+        function getRandomResistorName() {
+            const randomIndex = Math.floor(Math.random() * resistorNames.length);
+            return resistorNames[randomIndex];
+        }
+
+        // === НОВАЯ ФУНКЦИЯ: Проверка, является ли бот смертельным ===
+        function isDeadlyBot(name) {
+            return deadlyBotNames.includes(name);
+        }
+
+        function getResistorWord(count) {
+            const n = Math.abs(count) % 100;
+            const n1 = n % 10;
+            
+            // Исключения: 11-14 всегда "резисторов"
+            if (n > 10 && n < 20) {
+                return 'резисторов';
+            }
+            // 1, 21, 31... -> "резистор"
+            if (n1 === 1) {
+                return 'резистор';
+            }
+            // 2, 3, 4, 22, 23, 24... -> "резистора"
+            if (n1 > 1 && n1 < 5) {
+                return 'резистора';
+            }
+            // 0, 5-9, 20, 25-29... -> "резисторов"
+            return 'резисторов';
+        }
+
+        function init() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            foods = [];
+            for (let i = 0; i < FOOD_COUNT; i++) {
+                foods.push({
+                    x: randomRange(0, WORLD_WIDTH),
+                    y: randomRange(0, WORLD_HEIGHT),
+                    radius: randomRange(4, 7),
+                    color: randomColor()
+                });
+            }
+
+            enemies = [];
+            for (let i = 0; i < ENEMY_COUNT; i++) {
+                spawnEnemy();
+            }
+
+            player = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2, radius: 20, color: '#00a8ff' };
+            isGameOver = false;
+            document.getElementById('gameOver').style.display = 'none';
+			document.getElementById('gameOverFatal').style.display = 'none';
+            updateScore();
+            updateLeaderboard();
+        }
+
+        function spawnEnemy() {
+            enemies.push({
+                x: randomRange(0, WORLD_WIDTH),
+                y: randomRange(0, WORLD_HEIGHT),
+                radius: randomRange(15, 60),
+                color: randomColor(),
+                vx: randomRange(-2, 2),
+                vy: randomRange(-2, 2),
+                changeDirTimer: randomRange(50, 150),
+                name: getRandomResistorName()
+            });
+        }
+
+        function updateScore() {
+            document.getElementById('score').innerText = Math.floor(player.radius);
+        }
+
+        function updateLeaderboard() {
+            let allEntities = [...enemies];
+            if (!isGameOver) {
+                allEntities.push({ name: "Вы", radius: player.radius, isPlayer: true });
+            }
+
+            allEntities.sort((a, b) => b.radius - a.radius);
+            let top10 = allEntities.slice(0, 10);
+
+            const listElement = document.getElementById('leaderboardList');
+            listElement.innerHTML = '';
+
+            top10.forEach((entity, index) => {
+                const li = document.createElement('li');
+                const mass = Math.floor(entity.radius);
+                const nameClass = entity.isPlayer ? 'player-entry' : '';
+                const nameText = entity.isPlayer ? "Вы" : `${entity.name}`;
+
+                li.innerHTML = `<span class="${nameClass}">${index + 1}. ${nameText}</span> <span>${mass}</span>`;
+                listElement.appendChild(li);
+            });
+        }
+
+        function restartGame() {
+            init();
+        }
+
+        function update() {
+            if (isGameOver) return;
+
+            let targetX = mouse.x + camera.x;
+            let targetY = mouse.y + camera.y;
+            let dx = targetX - player.x;
+            let dy = targetY - player.y;
+            let distance = Math.hypot(dx, dy);
+            let currentSpeed = Math.max(1.5, 6 - (player.radius / 15)); 
+            
+            if (distance > 5) {
+                player.x += (dx / distance) * currentSpeed;
+                player.y += (dy / distance) * currentSpeed;
+            }
+
+            player.x = Math.max(player.radius, Math.min(WORLD_WIDTH - player.radius, player.x));
+            player.y = Math.max(player.radius, Math.min(WORLD_HEIGHT - player.radius, player.y));
+
+            camera.x = player.x - canvas.width / 2;
+            camera.y = player.y - canvas.height / 2;
+            camera.x = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, camera.x));
+            camera.y = Math.max(0, Math.min(WORLD_HEIGHT - canvas.height, camera.y));
+
+            enemies.forEach(enemy => {
+                enemy.changeDirTimer--;
+                if (enemy.changeDirTimer <= 0) {
+                    let angle = Math.random() * Math.PI * 2;
+                    let speed = Math.max(1, 4 - (enemy.radius / 20));
+                    enemy.vx = Math.cos(angle) * speed;
+                    enemy.vy = Math.sin(angle) * speed;
+                    enemy.changeDirTimer = randomRange(50, 150);
+                }
+                
+                enemy.x += enemy.vx;
+                enemy.y += enemy.vy;
+
+                if (enemy.x < enemy.radius || enemy.x > WORLD_WIDTH - enemy.radius) enemy.vx *= -1;
+                if (enemy.y < enemy.radius || enemy.y > WORLD_HEIGHT - enemy.radius) enemy.vy *= -1;
+
+                for (let i = foods.length - 1; i >= 0; i--) {
+                    let f = foods[i];
+                    if (getDistance(enemy.x, enemy.y, f.x, f.y) < enemy.radius) {
+                        enemy.radius = Math.sqrt(enemy.radius * enemy.radius + f.radius * f.radius);
+                        foods.splice(i, 1);
+                        foods.push({
+                            x: randomRange(0, WORLD_WIDTH),
+                            y: randomRange(0, WORLD_HEIGHT),
+                            radius: randomRange(4, 7),
+                            color: randomColor()
+                        });
+                    }
+                }
+
+                let dist = getDistance(player.x, player.y, enemy.x, enemy.y);
+                if (dist < player.radius + enemy.radius) {
+                    // === НОВОЕ: Смертельные боты всегда убивают игрока ===
+                    if (isDeadlyBot(enemy.name)) {
+                        isGameOver = true;
+						document.getElementById('finalScoreFatal').innerText = Math.floor(player.radius);
+						document.getElementById('fatalName').innerText = enemy.name;						
+                        document.getElementById('gameOverFatal').style.display = 'block';
+                    } else if (player.radius > enemy.radius * 1.1) {
+                        player.radius = Math.sqrt(player.radius * player.radius + enemy.radius * enemy.radius);
+                        enemies.splice(enemies.indexOf(enemy), 1);
+                        spawnEnemy();
+                        updateScore();
+						nResistors++;
+						document.getElementById('nResistors').innerText = nResistors;
+						document.getElementById('resistorWord').innerText = getResistorWord(nResistors);
+                    } else if (enemy.radius > player.radius * 1.1) {
+                        isGameOver = true;
+                        document.getElementById('finalScore').innerText = Math.floor(player.radius);
+                        document.getElementById('gameOver').style.display = 'block';
+                    }
+                }
+            });
+
+            for (let i = foods.length - 1; i >= 0; i--) {
+                let f = foods[i];
+                if (getDistance(player.x, player.y, f.x, f.y) < player.radius) {
+                    player.radius = Math.sqrt(player.radius * player.radius + f.radius * f.radius);
+                    foods.splice(i, 1);
+                    foods.push({
+                        x: randomRange(0, WORLD_WIDTH),
+                        y: randomRange(0, WORLD_HEIGHT),
+                        radius: randomRange(4, 7),
+                        color: randomColor()
+                    });
+                    updateScore();
+                }
+            }
+            
+            updateLeaderboard();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+
+            let gridSize = 50;
+            let startX = Math.floor(camera.x / gridSize) * gridSize;
+            let startY = Math.floor(camera.y / gridSize) * gridSize;
+            let endX = startX + canvas.width + gridSize;
+            let endY = startY + canvas.height + gridSize;
+
+            ctx.strokeStyle = '#dcdde1';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = startX; x <= endX; x += gridSize) {
+                ctx.moveTo(x, camera.y);
+                ctx.lineTo(x, camera.y + canvas.height);
+            }
+            for (let y = startY; y <= endY; y += gridSize) {
+                ctx.moveTo(camera.x, y);
+                ctx.lineTo(camera.x + canvas.width, y);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = '#2f3542';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+            foods.forEach(f => {
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+                ctx.fillStyle = f.color;
+                ctx.fill();
+            });
+
+            // === ИЗМЕНЕНО: Отрисовка врагов с выделением смертельных ===
+            enemies.forEach(e => {
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+                ctx.fillStyle = e.color;
+                ctx.fill();
+                
+                // Смертельные боты получают красную обводку для предупреждения
+                if (isDeadlyBot(e.name)) {
+                    ctx.strokeStyle = '#ff0000';
+                    ctx.lineWidth = 5;
+                } else {
+                    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+                    ctx.lineWidth = 3;
+                }
+                ctx.stroke();
+                
+                ctx.fillStyle = '#000000';
+                ctx.font = `bold ${Math.max(10, e.radius / 2.5)}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(e.name, e.x, e.y);
+            });
+
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = player.color;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            
+            ctx.fillStyle = 'white';
+            ctx.font = `bold ${Math.max(12, player.radius / 2.5)}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText("Вы", player.x, player.y);
+
+            ctx.restore();
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        init();
+        loop();
+    </script>
+</body>
+</html>
