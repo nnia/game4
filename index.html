@@ -172,9 +172,6 @@
         let isGameOver = false;
 		let nResistors = 0;
 
-        // === НОВОЕ: Список "смертельных" ботов ===
-        const deadlyBotNames = ["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9"];
-
         const resistorNames = [
             // Yageo
             "RC0402FR-0710KL",
@@ -217,9 +214,13 @@
             "RL3216-103-D-T10",
             
             // === НОВОЕ: Смертельные боты ===
-            "M0", "M1", "M2", "M3", "M4",
-            "M5", "M6", "M7", "M8", "M9"
+            "AD8317ACPZ-R7", "CP2102N-A02-GQFN28", "EP3C16Q240C8N", "XCS40-3PQ208I", "A3P250-VQ100I",
+            "AGL600V5-FG256I", "XC6SLX9-2TQG144C", "XCR3384XL-10FT256I", "TPS54260DRCT", "AD8184ARZ-REEL7"
         ];
+
+		// === НОВОЕ: Список "смертельных" ботов ===
+        const deadlyBotNames = ["AD8317ACPZ-R7", "CP2102N-A02-GQFN28", "EP3C16Q240C8N", "XCS40-3PQ208I", "A3P250-VQ100I", 
+								"AGL600V5-FG256I", "XC6SLX9-2TQG144C", "XCR3384XL-10FT256I", "TPS54260DRCT", "AD8184ARZ-REEL7"];
 
         let player = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2, radius: 20, color: '#00a8ff' };
         let foods = [];
