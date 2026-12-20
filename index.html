@@ -9,7 +9,7 @@
             margin: 0;
             overflow: hidden;
             /* Новогодний градиент: зимняя ночная ночь */
-            background: radial-gradient(circle at center, #1e3c72 0%, #0a1128 100%);
+            background: radial-gradient(circle at center, #2e4c82 0%, #0a1128 100%);
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             user-select: none;
             color: #f0f8ff;
@@ -45,7 +45,7 @@
             background: rgba(13, 27, 42, 0.75);
             border: 1px solid rgba(255, 215, 0, 0.4); /* Золотая рамка */
             backdrop-filter: blur(8px);
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), inset 0 0 15px rgba(255, 255, 255, 0.05);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25), inset 0 0 15px rgba(255, 255, 255, 0.25);
             border-radius: 12px;
             pointer-events: none;
             z-index: 10;
@@ -62,7 +62,7 @@
 
         #infoPanel {
             position: absolute;
-            top: 15px;
+            bottom: 15px;
             left: 50%;
             transform: translate(-50%, 0%);
             font-size: 18px;
@@ -70,7 +70,7 @@
             color: #fff;
             padding: 10px 20px;
             text-align: center;
-            background: rgba(21, 83, 48, 0.85); /* Праздничный зеленый */
+            background: rgba(21, 83, 48, 0.25); /* Праздничный зеленый */
             border: 1px solid #ffd700;
         }
 
@@ -250,12 +250,12 @@
             "RL2012-103-D-T10",
             "RL3216-103-D-T10",
             
-            // === НОВОЕ: Смертельные боты ===
+            // === Смертельные боты ===
             "AD8317ACPZ-R7", "CP2102N-A02-GQFN28", "EP3C16Q240C8N", "XCS40-3PQ208I", "A3P250-VQ100I",
             "AGL600V5-FG256I", "XC6SLX9-2TQG144C", "XCR3384XL-10FT256I", "TPS54260DRCT", "AD8184ARZ-REEL7"
         ];
 
-		// === НОВОЕ: Список "смертельных" ботов ===
+		// === Список "смертельных" ботов ===
         const deadlyBotNames = ["AD8317ACPZ-R7", "CP2102N-A02-GQFN28", "EP3C16Q240C8N", "XCS40-3PQ208I", "A3P250-VQ100I", 
 								"AGL600V5-FG256I", "XC6SLX9-2TQG144C", "XCR3384XL-10FT256I", "TPS54260DRCT", "AD8184ARZ-REEL7"];
 
@@ -431,7 +431,7 @@
 
                 let dist = getDistance(player.x, player.y, enemy.x, enemy.y);
                 if (dist < player.radius + enemy.radius) {
-                    // === НОВОЕ: Смертельные боты всегда убивают игрока ===
+                    // === Смертельные боты всегда убивают игрока ===
                     if (isDeadlyBot(enemy.name)) {
                         isGameOver = true;
 						document.getElementById('finalScoreFatal').innerText = Math.floor(player.radius);
@@ -506,7 +506,7 @@
                 ctx.fill();
             });
 
-            // === ИЗМЕНЕНО: Отрисовка врагов с выделением смертельных ===
+            // === Отрисовка врагов с выделением смертельных ===
             enemies.forEach(e => {
                 ctx.beginPath();
                 ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
@@ -523,7 +523,7 @@
                 }
                 ctx.stroke();
                 
-                ctx.fillStyle = '#000000';
+                ctx.fillStyle = '#eeeeff';
                 ctx.font = `bold ${Math.max(10, e.radius / 2.5)}px Arial`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
